@@ -1,0 +1,6 @@
+{
+  "name": "vast-livekit-connectivity-test", "private": true, "version": "1.0.0", "type": "module",
+  "scripts": { "dev": "vite --host 0.0.0.0", "build": "tsc -b && vite build", "test": "tsx --test src/stats.test.ts" },
+  "dependencies": { "livekit-client": "2.22.2", "react": "19.1.0", "react-dom": "19.1.0" },
+  "devDependencies": { "@types/react": "19.1.6", "@types/react-dom": "19.1.6", "typescript": "5.8.3", "vite": "6.3.5", "tsx": "4.20.3" }
+}
