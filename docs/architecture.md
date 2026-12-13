@@ -2,9 +2,9 @@
 
 Inspected audio.cpp tag v0.9.8, commit
 423d43fc58b0ba993bbf23348b1bf2176c6f9c26. No engine source changes.
-Paths below are relative to the application repository root (currently app/ in
-the local workspace). audio.cpp/ is a submodule of the separate fork, pinned by
-the main repository; initialize it with git submodule update --init --recursive.
+Paths below are relative to the repository/workspace root. audio.cpp/ is a
+submodule of the separate fork, pinned by the main repository; initialize it
+with git submodule update --init --recursive.
 
 ## Existing application
 

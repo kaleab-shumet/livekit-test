@@ -1,7 +1,7 @@
 """CPU local integration test against running app + official LiveKit.
 
 Uses synthetic media in memory. Does not verify public reachability or browser A/V.
-Run from app/: .venv/bin/python scripts/avatar_smoke_test.py
+Run from the repository root: .venv/bin/python scripts/avatar_smoke_test.py
 """
 import asyncio
 import hashlib

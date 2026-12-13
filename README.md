@@ -24,10 +24,10 @@ switching branches or pulling changes. Do not use `git submodule update --remote
 for normal setup: it advances beyond the tested engine pin. CPU mock development
 can skip initializing the engine submodule.
 
-The existing local workspace still stores this main checkout in `app/`; run
-application commands there. The former sibling `../audio.cpp/` checkout is kept
-intact but is no longer needed by this repository. New clones contain everything
-under one main checkout, including the engine's own nested submodules.
+The local workspace root is now the main repository:
+`/home/user/Desktop/dev/avatar-platform`. Run application commands from this
+directory. The engine is at `audio.cpp/`, including its own nested submodules;
+there is no separate application subdirectory or outer engine checkout.
 
 For engine development in a fresh clone, add the upstream remote once:
 
@@ -237,7 +237,7 @@ Development constraints are in [AGENTS.md](AGENTS.md).
 
 ### CPU-only local development
 
-From `app/`, install the pinned Python/frontend dependencies and official LiveKit
+From the repository root, install the pinned Python/frontend dependencies and official LiveKit
 binary using the existing installer. CUDA and audio.cpp are not needed for Mock:
 
 ```bash
@@ -325,7 +325,7 @@ GPU container/filesystem. Do not compile CUDA on your local computer.
    session; external callers are outside that admission policy.
 
 Both processes must read the same absolute private session paths. Default:
-`app/.runtime/avatar/session-*/`; override `AVATAR_MEDIA_DIR` with an absolute
+`.runtime/avatar/session-*/`; override `AVATAR_MEDIA_DIR` with an absolute
 shared directory if needed. If the engine is a remote HTTP service, mount that
 directory at the **same absolute path** on both machines. Changing AUDIOCPP_URL
 alone does not upload files remotely. The adapter uses the verified task API with

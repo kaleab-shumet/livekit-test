@@ -11,3 +11,8 @@ models/
 assets/avatars/
 assets/audio/
 *.gguf
+
+# Local workspace metadata and cloud credentials.
+.agents/
+.codex/
+.aws/
