@@ -1,0 +1,8 @@
+data: {"type":"task.stream.event","event":{"is_final":false,"artifacts":[{"id":"soulx_flashhead_video_0","kind":"custom","payload":"/wAAAP8A","meta":{"format":"rgb24","width":"1","height":"1","frames":"2","fps":"25","chunk_index":"0"}}]}}
+
+data: {"type":"task.stream.event","event":{"is_final":true,"artifacts":[{"id":"soulx_flashhead_video_1","kind":"custom","payload":"AAD/","meta":{"format":"rgb24","width":"1","height":"1","frames":"1","fps":"25","chunk_index":"1"}}]}}
+
+data: {"type":"task.stream.done","result":{"timing":{"ttft_ms":123.5}}}
+
+data: [DONE]
+

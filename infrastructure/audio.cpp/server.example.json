@@ -1,0 +1,20 @@
+{
+  "host": "127.0.0.1",
+  "port": 8081,
+  "backend": "cuda",
+  "threads": 8,
+  "lazy_load": true,
+  "ui_management": true,
+  "max_loaded_models": 1,
+  "idle_unload_ms": 0,
+  "models": [{
+    "id": "flashhead",
+    "family": "soulx_flashhead",
+    "path": "/models/SoulX-FlashHead-Lite-Q8_0.gguf",
+    "task": "gen",
+    "mode": "streaming",
+    "session_options": {
+      "soulx_flashhead.exec_plan": "{\"vae\":{\"impl\":\"cudnn\"}}"
+    }
+  }]
+}

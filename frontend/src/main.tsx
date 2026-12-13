@@ -4,6 +4,7 @@ import { Room, RoomEvent, Track } from 'livekit-client';
 import { collect } from './livekitStats';
 import { verifyMedia, type Snapshot, type Stat } from './stats';
 import './style.css';
+import { AvatarStudio } from './AvatarStudio';
 
 type Network = { public_ip:string; public_signal_port:number; signaling_url:string; warnings:string[]; rtc_udp_port:number; public_rtc_udp_port:number; rtc_tcp_port:number; public_rtc_tcp_port:number; rtc_tcp_source:string; rtc_udp_source:string; identity_udp_experimental:boolean };
 type Session = { session_id:string; token:string; network:Network };
@@ -133,4 +134,8 @@ function App() {
     <details><summary>Raw WebRTC statistics (no token)</summary><pre>{JSON.stringify(snapshot?.raw ?? [], null, 2)}</pre></details>
   </main>;
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+function Workspace() {
+  const [page, setPage] = useState(location.hash === '#avatar' ? 'avatar' : 'connectivity');
+  return <><nav aria-label="Application mode"><button onClick={()=>{location.hash='connectivity'; setPage('connectivity');}}>Connectivity test</button><button onClick={()=>{location.hash='avatar'; setPage('avatar');}}>Avatar Studio</button></nav>{page === 'avatar' ? <AvatarStudio/> : <App/>}</>;
+}
+createRoot(document.getElementById('root')!).render(<Workspace/>);

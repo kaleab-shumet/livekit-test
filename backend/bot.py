@@ -3,6 +3,8 @@ import logging
 import time
 import numpy as np
 from livekit import rtc
+from avatar.mock import synthetic_frame
+from avatar.publisher import publish_video_track, publish_audio_track
 
 log = logging.getLogger('test-participant')
 
@@ -41,38 +43,24 @@ class TestParticipant:
             if task:
                 task.cancel()
         await self.room.connect(url, token)
-        source = rtc.VideoSource(640, 360)
+        source, _ = await publish_video_track(self.room, 640, 360, 'moving-test-25fps')
         self.video_source = source
-        track = rtc.LocalVideoTrack.create_video_track('moving-test-25fps', source)
-        options = rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_CAMERA, simulcast=False)
-        options.video_encoding.max_framerate = 25
-        options.video_encoding.max_bitrate = 1_500_000
-        await self.room.local_participant.publish_track(track, options)
         self.task(self.video(source))
 
     async def video(self, source):
-        y, x = np.indices((360, 640))
         start = time.monotonic()
         while True:
             frame_id = int((time.monotonic() - start) * 25)
-            image = np.empty((360, 640, 4), dtype=np.uint8)
-            image[:, :, 0] = (x + frame_id * 4) % 256
-            image[:, :, 1] = (y + frame_id * 2) % 256
-            image[:, :, 2] = ((x // 40 + y // 40 + frame_id // 10) % 2) * 180
-            image[:, :, 3] = 255
-            left = (frame_id * 6) % 580
-            image[140:200, left:left + 60, :3] = 255
-            source.capture_frame(rtc.VideoFrame(640, 360, rtc.VideoBufferType.RGBA, image.tobytes()))
+            source.capture_frame(rtc.VideoFrame(640, 360, rtc.VideoBufferType.RGBA, synthetic_frame(frame_id)))
             self.video_frames += 1
             await asyncio.sleep(max(0, start + (frame_id + 1) / 25 - time.monotonic()))
 
     async def echo(self, track, identity):
-        source = rtc.AudioSource(48000, 1)
+        source = None
         stream = rtc.AudioStream(track, sample_rate=48000, num_channels=1, capacity=50)
-        local = rtc.LocalAudioTrack.create_audio_track('echo-' + identity, source)
         publication = None
         try:
-            publication = await self.room.local_participant.publish_track(local, rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE))
+            source, publication = await publish_audio_track(self.room, 48000, 'echo-' + identity)
             async for event in stream:
                 samples = np.frombuffer(event.frame.data, dtype=np.int16).astype(np.float32) / 32768
                 self.mic_rms = float(np.sqrt(np.mean(samples * samples)))
@@ -85,7 +73,8 @@ class TestParticipant:
                 if publication and self.room.isconnected():
                     await self.room.local_participant.unpublish_track(publication.sid)
             finally:
-                await source.aclose()
+                if source:
+                    await source.aclose()
 
     async def close(self):
         self.closing = True

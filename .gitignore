@@ -7,3 +7,7 @@ frontend/dist/
 **/__pycache__/
 *.pyc
 *.tsbuildinfo
+models/
+assets/avatars/
+assets/audio/
+*.gguf

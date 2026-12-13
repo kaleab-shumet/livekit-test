@@ -189,3 +189,156 @@ tail -n 100 .runtime/backend.log
 ```
 
 Optional packet capture, if your container has the required capabilities: `tcpdump -ni any udp port ALLOCATED_UDP_PORT` (substitute the actual value logged at startup). HTTP `curl` cannot validate UDP. Browser `chrome://webrtc-internals` or Firefox `about:webrtc` can independently verify the selected pair. To test TCP fallback deliberately, block UDP in a controlled client/network environment and reconnect, then restore UDP; do not mistake the successful fallback for a UDP pass.
+
+## Phase 1: Avatar Studio
+
+The existing connectivity test remains the default page. Select **Avatar Studio**
+or open `/#avatar` for portrait + prerecorded WAV playback. The architecture and
+verified audio.cpp source contracts are in [docs/architecture.md](docs/architecture.md).
+Development constraints are in [AGENTS.md](AGENTS.md).
+
+### CPU-only local development
+
+From `app/`, install the pinned Python/frontend dependencies and official LiveKit
+binary using the existing installer. CUDA and audio.cpp are not needed for Mock:
+
+```bash
+./install.sh
+cp .env.example .env
+```
+
+For local testing, set these values in `.env` (leave `PUBLIC_IP` empty):
+
+```dotenv
+RTC_TCP_PORT=7881
+RTC_UDP_PORT=7882
+```
+
+Then run `./start.sh`, open `http://localhost:10200/#avatar`, and enter the access
+credential printed by startup. Choose **Mock**, a PNG/JPEG/BMP portrait (32–4096
+pixels per axis, up to 8 MiB), and an uncompressed **16-bit PCM WAV** (mono or
+stereo, 8–192 kHz, up to 60 seconds / 24 MiB). Audio is downmixed and anti-aliased
+resampled to mono 16 kHz. Mock reuses the connectivity pattern; it does not animate
+the portrait. Its per-frame generation delay can simulate slow inference.
+
+Click Start. The browser joins its room before generation starts, then receives
+video and audio through LiveKit. Click **Enable playback** if browser autoplay is
+blocked. Stop releases the session, inference connection, tracks and private
+uploads. Page changes also stop the current session; abandoned sessions expire
+after 90 seconds without status polling. Completed sessions keep final diagnostics
+until Stop or expiration. Only one FlashHead session can be reserved at once.
+
+Local CLI validation, with `./start.sh` running for the two smoke tests:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+(cd frontend && npm test && npm run build)
+.venv/bin/python scripts/smoke_test.py
+.venv/bin/python scripts/avatar_smoke_test.py
+```
+
+The avatar smoke test uploads only synthetic in-memory media and checks that
+video is received before generation finishes, non-silent audio arrives, and all
+75 frames for a three-second clip are submitted. It is not a browser latency,
+frame-delivery guarantee or public UDP reachability test. CPU saturation can
+produce stalls; use a larger mock generation delay to test this deliberately.
+
+### FlashHead on Vast.ai
+
+Keep the working Vast identity allocations and networking environment unchanged.
+Do not set the local manual RTC overrides above on Vast. The official LiveKit
+server is unchanged. The current Dockerfile remains the CPU application image;
+the precompiled CUDA base/final inherited deployment image is a later phase.
+For this integration phase, run the prebuilt `audiocpp_server` and app in the same
+GPU container/filesystem. Do not compile CUDA on your local computer.
+
+1. Provision the pinned audio.cpp **v0.9.8** binary with CUDA and optional Lite
+   cuDNN Conv3D support on the GPU host, and place the Lite GGUF at a private
+   model path. Consult the sibling `audio.cpp/docs/models/soulx_flashhead.md` for
+   model provisioning/build requirements. Weights and private media are ignored.
+2. Copy `infrastructure/audio.cpp/server.example.json` to a private runtime config,
+   edit the model path, and start the prebuilt engine:
+
+   ```bash
+   /path/to/audiocpp_server --config /path/to/private-server.json
+   ```
+
+   The example binds **127.0.0.1:8081**, separate from LiveKit signaling and the
+   app, and enables cuDNN for Lite. If your binary lacks cuDNN support, use
+   `{"soulx_flashhead.exec_plan":"{\"vae\":{\"impl\":\"ggml\"}}"}` as
+   `session_options`. No fallback is silently selected. Change both the config
+   port and `AUDIOCPP_URL` if 8081 is occupied. No public engine port is needed.
+3. Set in the app environment / `.env`:
+
+   ```dotenv
+   AUDIOCPP_URL=http://127.0.0.1:8081
+   AUDIOCPP_MODEL_ID=flashhead
+   AUDIOCPP_MANAGE_MODEL=1
+   ```
+
+   `AUDIOCPP_MANAGE_MODEL=1` measures the HTTP wall time of an explicit cold
+   model load and needs `ui_management:true` (as in the example). The adapter
+   discovers existing model metadata and skips loading an already-resident
+   model. With this disabled, the stream may lazy-load and isolated load duration
+   is unavailable. Models are never unloaded when an avatar session ends.
+4. Start the app using the existing `./start.sh` and select FlashHead in Studio.
+   Run **one Uvicorn worker** and use a dedicated audio.cpp server without other
+   inference clients. The application allows one pending/running FlashHead
+   session; external callers are outside that admission policy.
+
+Both processes must read the same absolute private session paths. Default:
+`app/.runtime/avatar/session-*/`; override `AVATAR_MEDIA_DIR` with an absolute
+shared directory if needed. If the engine is a remote HTTP service, mount that
+directory at the **same absolute path** on both machines. Changing AUDIOCPP_URL
+alone does not upload files remotely. The adapter uses the verified task API with
+local paths; it does not use the WebUI upload API, which lacks per-file deletion.
+
+### Streaming behavior, diagnostics and known limits
+
+`POST /v1/tasks/stream` is requested with `stream_format:"sse"` and
+`include_artifacts:true`. FlashHead's RGB24 chunks are decoded as they arrive;
+there is no intermediate MP4 or wait for complete video generation. The final
+partial audio block is silence-padded by the engine; playback trims excess video
+to the original audio duration.
+
+The worker holds at most 25 queued frames (one second at 25 FPS), one decoded
+artifact (bounded at 32 MiB), and an 80 ms LiveKit audio queue. The HTTP parser
+bounds SSE messages at 48 MiB. It validates chunk order, stable dimensions,
+frame rate, exact Base64 byte counts, error envelopes and completion. Backpressure
+stops reading additional events. If generation stalls, the picture freezes and
+audio pauses until corresponding video becomes available. This preserves media
+ordering rather than promising uninterrupted playback below real-time inference.
+
+Studio reports measured adapter/model-load wall times, first-frame receipt,
+first displayed frame when requestVideoFrameCallback exists, receive/delivery
+rates, queue durations, estimated publisher A/V drift, and the original measured
+WebRTC ICE/RTP stats. Unsupported/unknown measurements remain **Unavailable**.
+Generation receive FPS includes HTTP backpressure; publisher drift is not browser
+lip synchronization. Full metric definitions are in the architecture document.
+
+Cancelling closes the HTTP stream and local media resources. The engine can
+continue its current GPU block until the next event write; a prompt subsequent
+request may receive a busy error. There is no invented remote cancellation
+endpoint. Native FlashHead supports incremental mono 16 kHz audio, but this phase
+uses complete WAV paths over HTTP. STT, LLM, external TTS and live PCM integration
+are deliberately outside Phase 1.
+
+### Validation boundary
+
+Locally verified: CPU mock generation, exact audio slicing and resampling,
+ordering, scheduling underflow, bounded queue backpressure, API lifecycle and
+GPU admission, session expiration, cancellation and cleanup, source-contract SSE
+fixtures, frontend compilation, existing frontend/network configuration tests,
+local LiveKit connectivity video + microphone echo, and progressive mock avatar
+video/audio delivery. The standalone avatar smoke CLI explicitly disposes the
+pinned SDK native runtime before Python finalization; production session cleanup
+closes only session-owned sources and rooms.
+
+The fixtures are tiny synthetic RGB values based on the actual pinned serializer,
+not captured GPU output. Real CUDA FlashHead generation has **not** been run here.
+On Vast, verify a cold and warm portrait/WAV run, incremental chunk arrival before
+`task.stream.done`, audible speech and lip alignment, final tail handling,
+slow-generation stalls, cancellation mid-block followed by a retry, and cleanup
+of `.runtime/avatar`. Recheck direct UDP and RTP flow from an external browser
+using the preserved connectivity test. Do not infer public reachability from the
+local smoke tests.
