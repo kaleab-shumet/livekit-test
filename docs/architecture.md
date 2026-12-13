@@ -2,16 +2,18 @@
 
 Inspected audio.cpp tag v0.9.8, commit
 423d43fc58b0ba993bbf23348b1bf2176c6f9c26. No engine source changes.
-Paths below are relative to the workspace root.
+Paths below are relative to the application repository root (currently app/ in
+the local workspace). audio.cpp/ is a submodule of the separate fork, pinned by
+the main repository; initialize it with git submodule update --init --recursive.
 
 ## Existing application
 
-`app/backend/main.py` issues short-lived room tokens using the private runtime
+`backend/main.py` issues short-lived room tokens using the private runtime
 credential, owns connectivity participants, and reaps sessions after 90 seconds.
-`app/backend/bot.py` generates 640x360 RGBA video at 25 FPS, subscribes to microphone
-tracks, and echoes 48 kHz mono audio. `app/backend/config.py` selects identity TCP
+`backend/bot.py` generates 640x360 RGBA video at 25 FPS, subscribes to microphone
+tracks, and echoes 48 kHz mono audio. `backend/config.py` selects identity TCP
 and UDP ports; it never substitutes ordinary mappings for missing allocations.
-`app/start.sh` runs the official LiveKit binary and one Uvicorn worker. These
+`start.sh` runs the official LiveKit binary and one Uvicorn worker. These
 networking and authentication semantics remain in place. The connectivity page
 retains its ICE/RTP diagnostics (`frontend/src/livekitStats.ts`, `stats.ts`).
 

@@ -1,7 +1,10 @@
 # Avatar platform development
 
-Work in this repository on feature/avatar-integration. The sibling audio.cpp is
-an independent fork pinned to v0.9.8 (423d43fc58b0ba993bbf23348b1bf2176c6f9c26).
+Work in this repository on feature/avatar-integration. The audio.cpp/ Git submodule points to our
+independent fork pinned to v0.9.8 (423d43fc58b0ba993bbf23348b1bf2176c6f9c26).
+Initialize engine sources with `git submodule update --init --recursive`; never
+advance the pin with --remote during normal setup. Commit and push engine changes
+to the fork before updating the gitlink here. The old sibling checkout is not used.
 Read docs/architecture.md before changing the media pipeline.
 
 - Preserve backend/config.py identity port selection, authentication, diagnostics,

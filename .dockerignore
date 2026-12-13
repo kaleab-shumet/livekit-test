@@ -14,3 +14,6 @@ models
 assets/avatars
 assets/audio
 *.gguf
+
+# GPU inference uses the precompiled engine; omit its source from app builds.
+audio.cpp/

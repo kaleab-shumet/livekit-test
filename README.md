@@ -1,8 +1,46 @@
-# LiveKit connectivity test on Vast.ai
+# Avatar platform
 
-A small CPU-only test for direct WebRTC connectivity before adding audio.cpp or SoulX-FlashHead. There is no AI code, CUDA, Redis, TURN, or Docker-in-Docker.
+A React, FastAPI and LiveKit application with modular CPU mock and SoulX-FlashHead avatar engines. Avatar Studio streams a portrait and prerecorded WAV through LiveKit; the separate connectivity test preserves video, microphone echo and identity-port diagnostics.
 
 React/TypeScript/Vite uses `livekit-client`. FastAPI serves the production frontend and issues five-minute, room-scoped tokens. An official LiveKit Python SDK participant creates a 640×360 moving video at 25 FPS, receives browser microphone PCM, and publishes that PCM back as an Opus echo track. Each test gets an isolated room. A maximum of four sessions is allowed; disconnected pages are cleaned up after 90 seconds without a heartbeat.
+
+## Repository checkout
+
+The main repository owns the application, tests, configuration and deployment
+files. `audio.cpp/` is a Git submodule pointing to our separate
+[audio.cpp fork](https://github.com/kaleab-shumet/audio.cpp), pinned to **v0.9.8**
+(`423d43fc58b0ba993bbf23348b1bf2176c6f9c26`). Its source is not copied into the
+application history. Phase 1 currently lives on `feature/avatar-integration`;
+push that branch before cloning it on another machine.
+
+```bash
+git clone --branch feature/avatar-integration --recurse-submodules https://github.com/kaleab-shumet/livekit-test.git avatar-platform
+cd avatar-platform
+git submodule update --init --recursive
+```
+
+For an existing checkout, run `git submodule update --init --recursive` after
+switching branches or pulling changes. Do not use `git submodule update --remote`
+for normal setup: it advances beyond the tested engine pin. CPU mock development
+can skip initializing the engine submodule.
+
+The existing local workspace still stores this main checkout in `app/`; run
+application commands there. The former sibling `../audio.cpp/` checkout is kept
+intact but is no longer needed by this repository. New clones contain everything
+under one main checkout, including the engine's own nested submodules.
+
+For engine development in a fresh clone, add the upstream remote once:
+
+```bash
+git -C audio.cpp remote add upstream https://github.com/0xShug0/audio.cpp.git
+```
+
+To update the engine later, fetch upstream tags inside `audio.cpp/`, check out a
+reviewed commit, test integration, then commit the updated submodule pointer in
+the main repository. Engine changes must be committed and pushed to the fork
+before the main repository references them. There are no engine source changes
+in Phase 1. The application Docker build excludes the engine source directory;
+a precompiled engine can still be included by inheriting its deployment image.
 
 ## Quick start
 
@@ -254,7 +292,7 @@ GPU container/filesystem. Do not compile CUDA on your local computer.
 
 1. Provision the pinned audio.cpp **v0.9.8** binary with CUDA and optional Lite
    cuDNN Conv3D support on the GPU host, and place the Lite GGUF at a private
-   model path. Consult the sibling `audio.cpp/docs/models/soulx_flashhead.md` for
+   model path. Consult `audio.cpp/docs/models/soulx_flashhead.md` for
    model provisioning/build requirements. Weights and private media are ignored.
 2. Copy `infrastructure/audio.cpp/server.example.json` to a private runtime config,
    edit the model path, and start the prebuilt engine:
